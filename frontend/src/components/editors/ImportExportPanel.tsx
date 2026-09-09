@@ -17,13 +17,34 @@ import { downloadTextFile } from "../../utils/csv-export";
 import { downloadResultsCSV } from "../../utils/csv-export";
 import { downloadViewportScreenshot } from "../../utils/screenshot";
 import type { GroundConfig } from "../../templates/types";
+import type { ImportResult } from "../../engine/types";
 
 interface ImportExportPanelProps {
   className?: string;
 }
 
 /** Map ground type string from backend to our GroundConfig */
-function mapGroundType(type: string): GroundConfig {
+function mapImportedGround(resp: ImportResult): GroundConfig {
+  if (resp.ground_type === "custom") {
+    const ground: GroundConfig = {
+      type: "custom",
+      custom_permittivity: resp.ground_permittivity ?? 13,
+      custom_conductivity: resp.ground_conductivity ?? 0.005,
+    };
+    if (
+      resp.radial_count !== undefined &&
+      resp.radial_radius_m !== undefined &&
+      resp.radial_wire_radius_m !== undefined
+    ) {
+      ground.radial_screen = {
+        radials: resp.radial_count,
+        radius_m: resp.radial_radius_m,
+        wire_radius_m: resp.radial_wire_radius_m,
+      };
+    }
+    return ground;
+  }
+
   const validTypes = [
     "free_space",
     "perfect",
@@ -35,8 +56,8 @@ function mapGroundType(type: string): GroundConfig {
     "city",
     "dry_sandy",
   ];
-  if (validTypes.includes(type)) {
-    return { type: type as GroundConfig["type"] };
+  if (validTypes.includes(resp.ground_type)) {
+    return { type: resp.ground_type as GroundConfig["type"] };
   }
   return { type: "average" };
 }
@@ -129,7 +150,7 @@ export function ImportExportPanel({ className = "" }: ImportExportPanelProps) {
             const ex = resp.excitations[0]!;
             setExcitation(ex.wire_tag, ex.segment);
           }
-          setGround(mapGroundType(resp.ground_type));
+          setGround(mapImportedGround(resp));
           setFrequencyRange({
             start_mhz: resp.frequency_start_mhz,
             stop_mhz: resp.frequency_stop_mhz,

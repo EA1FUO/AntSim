@@ -246,6 +246,11 @@ export function parseNecFile(content: string): ImportResult {
   const wires: ImportResult["wires"] = [];
   const excitations: ImportResult["excitations"] = [];
   let groundType: string = "free_space";
+  let groundPermittivity: number | undefined;
+  let groundConductivity: number | undefined;
+  let radialCount: number | undefined;
+  let radialRadiusM: number | undefined;
+  let radialWireRadiusM: number | undefined;
   let frequencyStartMhz = 14.0;
   let frequencyStopMhz = 14.5;
   let frequencySteps = 11;
@@ -316,8 +321,23 @@ export function parseNecFile(content: string): ImportResult {
           groundType = "free_space";
         } else if (gnType === 1) {
           groundType = "perfect";
-        } else if (gnType === 2) {
+        } else if (gnType === 0 || gnType === 2) {
           groundType = "custom";
+          if (parts.length > 5) {
+            groundPermittivity = parseFloatToken(part(parts, 5), sySymbols);
+          }
+          if (parts.length > 6) {
+            groundConductivity = parseFloatToken(part(parts, 6), sySymbols);
+          }
+          // GN 0 NRADL 0 0 EPSR SIG SCRWLT SCRWRT
+          if (gnType === 0) {
+            const nr = parseInt(part(parts, 2), 10);
+            if (nr > 0) {
+              radialCount = nr;
+              radialRadiusM = parseFloatToken(part(parts, 7), sySymbols);
+              radialWireRadiusM = parseFloatToken(part(parts, 8), sySymbols);
+            }
+          }
         }
       } catch {
         // ignore
@@ -395,6 +415,11 @@ export function parseNecFile(content: string): ImportResult {
     wires,
     excitations,
     ground_type: groundType,
+    ground_permittivity: groundPermittivity,
+    ground_conductivity: groundConductivity,
+    radial_count: radialCount,
+    radial_radius_m: radialRadiusM,
+    radial_wire_radius_m: radialWireRadiusM,
     frequency_start_mhz: frequencyStartMhz,
     frequency_stop_mhz: frequencyStopMhz,
     frequency_steps: frequencySteps,

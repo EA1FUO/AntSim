@@ -44,20 +44,77 @@ function makeDipole(
 // ---------------------------------------------------------------------------
 
 describe("Ground models", () => {
-  it("free_space: GE -1, GN -1", () => {
+  it("free space: GE 0, GN -1", () => {
     const deck = buildCardDeck(makeDipole({ ground: { type: "free_space" } }));
-    expect(findCards(deck, "GE")).toEqual(["GE -1"]);
+    expect(findCards(deck, "GE")).toEqual(["GE 0"]);
     expect(findCards(deck, "GN")).toEqual(["GN -1"]);
   });
 
-  it("perfect ground: GE 0, GN 1", () => {
+  it("elevated antenna over perfect ground: GE 0, GN 1", () => {
     const deck = buildCardDeck(makeDipole({ ground: { type: "perfect" } }));
     expect(findCards(deck, "GE")).toEqual(["GE 0"]);
     expect(findCards(deck, "GN")[0]).toMatch(/^GN 1/);
   });
 
+  it("ground-connected vertical: GE 1", () => {
+    const deck = buildCardDeck(makeDipole({
+      wires: [
+        {
+          tag: 1,
+          segments: 21,
+          x1: 0,
+          y1: 0,
+          z1: 0,
+          x2: 0,
+          y2: 0,
+          z2: 10,
+          radius: 0.001,
+        },
+      ],
+      excitations: [
+        { wire_tag: 1, segment: 1, voltage_real: 1.0, voltage_imag: 0.0 },
+      ],
+      ground: { type: "average" },
+    }));
+
+    expect(findCards(deck, "GE")).toEqual(["GE 1"]);
+    expect(findCards(deck, "GN")[0]).toMatch(/^GN 2/);
+  });
+
+  it("ground-connected vertical with radial screen: GE 1, GN 0, RP 4", () => {
+    const deck = buildCardDeck(makeDipole({
+      wires: [
+        {
+          tag: 1,
+          segments: 21,
+          x1: 0,
+          y1: 0,
+          z1: 0,
+          x2: 0,
+          y2: 0,
+          z2: 10,
+          radius: 0.001,
+        },
+      ],
+      excitations: [
+        { wire_tag: 1, segment: 1, voltage_real: 1.0, voltage_imag: 0.0 },
+      ],
+      ground: {
+        type: "average",
+        radial_screen: { radials: 12, radius_m: 5.0, wire_radius_m: 0.0007 },
+      },
+    }));
+
+    expect(findCards(deck, "GE")).toEqual(["GE 1"]);
+    expect(findCards(deck, "GN")[0]).toBe(
+      "GN 0 12 0 0 13.0000 0.005000 5.000000 0.000700",
+    );
+    expect(findCards(deck, "RP")[0]).toMatch(/^RP 4 /);
+  });
+
   it("average ground: GN 2 with eps=13, sigma=0.005", () => {
     const deck = buildCardDeck(makeDipole({ ground: { type: "average" } }));
+    expect(findCards(deck, "GE")).toEqual(["GE 0"]);
     const gn = findCards(deck, "GN")[0]!;
     expect(gn).toMatch(/^GN 2/);
     expect(gn).toContain("13.0000");
@@ -78,6 +135,18 @@ describe("Ground models", () => {
     const gn = findCards(deck, "GN")[0]!;
     expect(gn).toContain("25.5000");
     expect(gn).toContain("0.020000");
+  });
+
+  it("radial screen: GN 0 with NRADL, screen radius and wire radius", () => {
+    const deck = buildCardDeck(makeDipole({
+      ground: {
+        type: "average",
+        radial_screen: { radials: 12, radius_m: 5.0, wire_radius_m: 0.0007 },
+      },
+    }));
+    expect(findCards(deck, "GN")).toEqual([
+      "GN 0 12 0 0 13.0000 0.005000 5.000000 0.000700",
+    ]);
   });
 });
 
@@ -101,6 +170,19 @@ describe("Radiation pattern (RP card)", () => {
     expect(rp).toContain("-90.0");
     // nTheta = 180/5 + 1 = 37
     expect(rp).toContain("37 72");
+  });
+
+  it("radial screen: RP mode 4", () => {
+    const rp = findCards(
+      buildCardDeck(makeDipole({
+        ground: {
+          type: "average",
+          radial_screen: { radials: 12, radius_m: 5.0, wire_radius_m: 0.0007 },
+        },
+      })),
+      "RP",
+    )[0]!;
+    expect(rp).toMatch(/^RP 4 /);
   });
 
   it("respects custom pattern_step", () => {

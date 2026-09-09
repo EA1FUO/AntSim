@@ -28,6 +28,12 @@ export interface GroundConfig {
   type: GroundType;
   custom_permittivity?: number;
   custom_conductivity?: number;
+  /** NEC2 radial-wire ground-screen approximation (GN IPERF=0, NRADL>0). */
+  radial_screen?: {
+    radials: number;
+    radius_m: number;
+    wire_radius_m: number;
+  };
 }
 
 /** Parameter definition for template sliders */

@@ -52,13 +52,19 @@ def build_card_deck(request: SimulationRequest) -> str:
             f"GR {request.symmetry.tag_increment} {request.symmetry.n_copies}"
         )
 
-    # Geometry end
-    # GE 1 if ground-connected vertical (wire touches z=0), GE 0 otherwise
+    # Geometry end.
+    # GE controls geometry connection to the ground plane; GN supplies the
+    # electromagnetic ground model. Elevated antennas therefore use GE 0.
+    # GE 1 is needed only when a conductor endpoint actually terminates on z=0.
     ground_type = request.ground.ground_type
-    if ground_type == GroundType.FREE_SPACE:
-        lines.append("GE -1")
-    else:
-        lines.append("GE 0")
+    touches_ground = (
+        ground_type != GroundType.FREE_SPACE
+        and any(
+            abs(w.z1) <= 1e-6 or abs(w.z2) <= 1e-6
+            for w in request.wires
+        )
+    )
+    lines.append("GE 1" if touches_ground else "GE 0")
 
     # ---- Program Control Section ----
 

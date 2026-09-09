@@ -96,6 +96,11 @@ export interface ImportResult {
     voltage_imag: number;
   }>;
   ground_type: string;
+  ground_permittivity?: number;
+  ground_conductivity?: number;
+  radial_count?: number;
+  radial_radius_m?: number;
+  radial_wire_radius_m?: number;
   frequency_start_mhz: number;
   frequency_stop_mhz: number;
   frequency_steps: number;

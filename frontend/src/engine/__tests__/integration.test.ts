@@ -158,13 +158,16 @@ describe("All templates produce valid NEC2 card decks", () => {
         // Must have exactly one RP card
         expect(deckLines.filter((l) => l.startsWith("RP ")).length).toBe(1);
 
-        // Ground flags must be consistent
+        // GE describes geometry connection to the ground plane.
+        // GN supplies the electromagnetic ground model. Therefore GE 1 is
+        // required only when a non-free-space model has a wire endpoint at z=0.
         const geLine = deckLines.find((l) => l.startsWith("GE "))!;
-        if (ground.type === "free_space") {
-          expect(geLine).toBe("GE -1");
-        } else {
-          expect(geLine).toBe("GE 0");
-        }
+        const touchesGround =
+          ground.type !== "free_space" &&
+          wires.some(
+            (w) => Math.abs(w.z1) <= 1e-6 || Math.abs(w.z2) <= 1e-6,
+          );
+        expect(geLine).toBe(touchesGround ? "GE 1" : "GE 0");
 
         // Card deck must be parseable without throwing
         const parsed = parseNecFile(deck);

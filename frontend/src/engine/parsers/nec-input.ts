@@ -69,11 +69,20 @@ export function buildCardDeck(request: SimulateAdvancedRequest): string {
 
   // ---- Geometry end ----
   const groundType = request.ground.type;
-  if (groundType === "free_space") {
-    lines.push("GE -1");
-  } else {
-    lines.push("GE 0");
-  }
+
+  // GE controls geometry connection to the ground plane; GN supplies the
+  // electromagnetic ground model. Elevated antennas therefore use GE 0
+  // even when a GN ground follows. GE 1 is needed only when a conductor
+  // endpoint actually terminates on z=0.
+  //
+  // Coordinates are emitted to 6 decimal places, so use a 1 um tolerance.
+  const touchesGround =
+    groundType !== "free_space" &&
+    request.wires.some(
+      (w) => Math.abs(w.z1) <= 1e-6 || Math.abs(w.z2) <= 1e-6,
+    );
+
+  lines.push(touchesGround ? "GE 1" : "GE 0");
 
   // ---- Program Control Section ----
 
@@ -95,7 +104,16 @@ export function buildCardDeck(request: SimulateAdvancedRequest): string {
       sigma = params.conductivity;
     }
 
-    lines.push(`GN 2 0 0 0 ${epsR.toFixed(4)} ${sigma.toFixed(6)}`);
+    if (request.ground.radial_screen) {
+      const screen = request.ground.radial_screen;
+      const nr = Math.max(1, Math.round(screen.radials));
+      lines.push(
+        `GN 0 ${nr} 0 0 ${epsR.toFixed(4)} ${sigma.toFixed(6)} ` +
+        `${screen.radius_m.toFixed(6)} ${screen.wire_radius_m.toFixed(6)}`
+      );
+    } else {
+      lines.push(`GN 2 0 0 0 ${epsR.toFixed(4)} ${sigma.toFixed(6)}`);
+    }
   }
 
   // LD cards (lumped loads)
@@ -166,8 +184,9 @@ export function buildCardDeck(request: SimulateAdvancedRequest): string {
   const thetaRange = isFreeSpace ? 360.0 : 180.0;
   const nTheta = Math.floor(thetaRange / patternStep) + 1;
   const nPhi = Math.floor(360 / patternStep);
+  const rpMode = request.ground.radial_screen ? 4 : 0;
   const rpCard =
-    `RP 0 ${nTheta} ${nPhi} 1000 ` +
+    `RP ${rpMode} ${nTheta} ${nPhi} 1000 ` +
     `${thetaStart.toFixed(1)} ${(0.0).toFixed(1)} ` +
     `${patternStep.toFixed(1)} ${patternStep.toFixed(1)}`;
 

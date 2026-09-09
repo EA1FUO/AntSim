@@ -27,6 +27,12 @@ const GROUND_PRESETS: { type: GroundType; label: string; description: string }[]
   { type: "custom", label: "Custom", description: "Set your own values" },
 ];
 
+const DEFAULT_RADIAL_SCREEN = {
+  radials: 12,
+  radius_m: 5.0,
+  wire_radius_m: 0.0007,
+};
+
 export function GroundEditor({ ground, onChange }: GroundEditorProps) {
   const handleTypeChange = useCallback(
     (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -54,6 +60,61 @@ export function GroundEditor({ ground, onChange }: GroundEditorProps) {
   const handleConductivityChange = useCallback(
     (val: number) => {
       onChange({ ...ground, custom_conductivity: val });
+    },
+    [onChange, ground]
+  );
+
+  const handleRadialScreenToggle = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      if (e.target.checked) {
+        onChange({
+          ...ground,
+          radial_screen: ground.radial_screen ?? { ...DEFAULT_RADIAL_SCREEN },
+        });
+      } else {
+        const next = { ...ground };
+        delete next.radial_screen;
+        onChange(next);
+      }
+    },
+    [onChange, ground]
+  );
+
+  const handleRadialCountChange = useCallback(
+    (val: number) => {
+      onChange({
+        ...ground,
+        radial_screen: {
+          ...(ground.radial_screen ?? DEFAULT_RADIAL_SCREEN),
+          radials: Math.max(1, Math.round(val)),
+        },
+      });
+    },
+    [onChange, ground]
+  );
+
+  const handleRadialRadiusChange = useCallback(
+    (val: number) => {
+      onChange({
+        ...ground,
+        radial_screen: {
+          ...(ground.radial_screen ?? DEFAULT_RADIAL_SCREEN),
+          radius_m: val,
+        },
+      });
+    },
+    [onChange, ground]
+  );
+
+  const handleRadialWireRadiusChange = useCallback(
+    (val: number) => {
+      onChange({
+        ...ground,
+        radial_screen: {
+          ...(ground.radial_screen ?? DEFAULT_RADIAL_SCREEN),
+          wire_radius_m: val,
+        },
+      });
     },
     [onChange, ground]
   );
@@ -103,6 +164,57 @@ export function GroundEditor({ ground, onChange }: GroundEditorProps) {
             Typical values: soil {"\u03B5"}r=3-20, {"\u03C3"}=0.0001-0.03.
             Water {"\u03B5"}r=80, concrete {"\u03B5"}r=4-8.
           </p>
+        </div>
+      )}
+
+      {ground.type !== "free_space" && ground.type !== "perfect" && (
+        <div className="space-y-2 pl-1 pt-1 border-t border-border">
+          <label className="flex items-center gap-2 text-xs text-text-primary cursor-pointer">
+            <input
+              type="checkbox"
+              checked={ground.radial_screen !== undefined}
+              onChange={handleRadialScreenToggle}
+            />
+            Radial ground screen
+          </label>
+
+          {ground.radial_screen && (
+            <div className="space-y-2 pl-1">
+              <NumberInput
+                label="Number of radials"
+                value={ground.radial_screen.radials}
+                onChange={handleRadialCountChange}
+                min={1}
+                max={360}
+                decimals={0}
+                size="sm"
+              />
+              <NumberInput
+                label="Radial length / screen radius"
+                value={ground.radial_screen.radius_m}
+                onChange={handleRadialRadiusChange}
+                min={0.01}
+                max={1000}
+                decimals={2}
+                unit="m"
+                size="sm"
+              />
+              <NumberInput
+                label="Radial wire radius"
+                value={ground.radial_screen.wire_radius_m}
+                onChange={handleRadialWireRadiusChange}
+                min={0.00001}
+                max={0.05}
+                decimals={4}
+                unit="m"
+                size="sm"
+              />
+              <p className="text-[11px] text-text-secondary leading-relaxed px-0.5">
+                NEC2 reflection-coefficient approximation. The screen is centred
+                at X=0, Y=0 and lies in the ground plane.
+              </p>
+            </div>
+          )}
         </div>
       )}
     </div>
